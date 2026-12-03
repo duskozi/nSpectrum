@@ -12,10 +12,14 @@ namespace nSpectrum.App.Meters;
 /// <summary>
 /// Dresses a meter window as a small rack unit matching the main window: walnut cheeks, a
 /// brushed-metal faceplate with an engraved title, gear and close buttons, the meter behind
-/// dark glass, and a resize grip in the corner. Every edge resizes the window too.
+/// dark glass, and a resize grip in the corner. Every edge resizes the window too. Below
+/// <see cref="SlimBelow"/> units tall (the 80 px strip) the frame turns slim: no title row, the
+/// gear and close buttons stacked small at the right of the screen, thinner borders.
 /// </summary>
 internal static class RackMeterFrame
 {
+    public const double SlimBelow = 170;
+
     public static FrameworkElement Build(Window window, string title, UIElement meter, Action<UIElement> openMenu)
     {
         var res = Application.Current.Resources;
@@ -56,6 +60,20 @@ internal static class RackMeterFrame
         DockPanel.SetDock(gear, Dock.Right);
         header.Children.Add(gear);
         body.Children.Add(header);
+
+        // Slim frame: the same two buttons, small and stacked at the right.
+        var side = new StackPanel { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        DockPanel.SetDock(side, Dock.Right);
+        var gear2 = SmallButton(res, "⚙", "Options");
+        gear2.Height = 24; gear2.MinWidth = 28; gear2.Padding = new Thickness(0); gear2.FontSize = 12;
+        gear2.Click += (_, _) => openMenu(gear2);
+        var close2 = SmallButton(res, "✕", "Close");
+        close2.Height = 24; close2.MinWidth = 28; close2.Padding = new Thickness(0); close2.FontSize = 11;
+        close2.Margin = new Thickness(0, 4, 0, 0);
+        close2.Click += (_, _) => window.Close();
+        side.Children.Add(gear2);
+        side.Children.Add(close2);
+        body.Children.Add(side);
 
         // The meter behind dark glass, in the same bezel as the main spectrum screen.
         var bezel = new Border
@@ -107,6 +125,20 @@ internal static class RackMeterFrame
         fill.Children.Add(bezel);
         fill.Children.Add(grip);
         body.Children.Add(fill);
+
+        void Layout()
+        {
+            bool slim = window.ActualHeight > 0 ? window.ActualHeight < SlimBelow : window.Height < SlimBelow;
+            header.Visibility = slim ? Visibility.Collapsed : Visibility.Visible;
+            side.Visibility = slim ? Visibility.Visible : Visibility.Collapsed;
+            grip.Visibility = slim ? Visibility.Collapsed : Visibility.Visible; // the edges still resize
+            plate.Padding = slim ? new Thickness(28, 12, 28, 5) : new Thickness(30, 18, 30, 16);
+            bezel.Padding = new Thickness(slim ? 3 : 6);
+            bezel.CornerRadius = new CornerRadius(slim ? 8 : 12);
+            glass.CornerRadius = new CornerRadius(slim ? 5 : 8);
+        }
+        window.SizeChanged += (_, _) => Layout();
+        Layout();
         return root;
     }
 

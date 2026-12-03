@@ -39,6 +39,7 @@ public partial class MainWindow : System.Windows.Window, IDialogs
         PreviewKeyDown += OnKey;
         WireRack();
         SyncInputKnob();
+        Rack.TopmostKeeper.Attach(this);
 
         View.SizeChanged += (_, _) => DrawAxes();
         View.RenderFailed += (_, ex) => Dispatcher.BeginInvoke(() => ShowError("Direct3D 11 could not start: " + ex.Message));
@@ -51,6 +52,7 @@ public partial class MainWindow : System.Windows.Window, IDialogs
             View.Options = Vm.ViewOptions; // in case the options came out the same as the defaults: no change event
             DrawAxes();
             RestoreMeters();
+            if (_settings.Get("LedOnly", false)) SetLedOnly(true);
         };
         Closed += (_, _) => Shutdown();
     }
@@ -134,8 +136,10 @@ public partial class MainWindow : System.Windows.Window, IDialogs
         if (w <= 0 || h <= 0) return;
         double maxHz = o.MaxHz, minHz = Math.Min(o.MinHz, maxHz / 2);
 
-        // The mini rack uses smaller lettering, and labels the dB scale less often if they would crowd.
-        double labelSize = _mini ? 12 : 17, dbRight = _mini ? 38 : 54;
+        // The mini rack and the strip use smaller lettering, and label the dB scale less often if they would crowd.
+        double labelSize = _size switch { RackSize.Mini => 12, RackSize.Strip => 10, _ => 17 };
+        double dbRight = _size switch { RackSize.Mini => 38, RackSize.Strip => 28, _ => 54 };
+        double freqTop = _size switch { RackSize.Mini => 2, RackSize.Strip => 0, _ => 4 };
 
         TextBlock Label(Canvas canvas, string text, double x, double y, bool centre, Brush ink, double size = 0)
         {
@@ -160,7 +164,7 @@ public partial class MainWindow : System.Windows.Window, IDialogs
                 bool preferred = i == 0 || Math.Abs(octave - Math.Round(octave)) < 0.05;
                 double x = (i + 0.5) / bands.Count * w;
                 if (!preferred || x - 20 < lastRight + 8) continue;
-                var t = Label(FreqAxis, bands[i].Label, x, _mini ? 2 : 4, true, FreqInk);
+                var t = Label(FreqAxis, bands[i].Label, x, freqTop, true, FreqInk);
                 lastRight = x + t.DesiredSize.Width / 2;
             }
         }
@@ -170,13 +174,13 @@ public partial class MainWindow : System.Windows.Window, IDialogs
             {
                 double x = Math.Log(f / minHz) / Math.Log(maxHz / minHz) * w;
                 if (x - 20 < lastRight + 8) continue;
-                var t = Label(FreqAxis, FrequencyAxis.Label(f), x, _mini ? 2 : 4, true, FreqInk);
+                var t = Label(FreqAxis, FrequencyAxis.Label(f), x, freqTop, true, FreqInk);
                 lastRight = x + t.DesiredSize.Width / 2;
             }
         }
-        var hz = new TextBlock { Text = "Hz", Foreground = FreqInk, FontSize = _mini ? 10 : 13, FontWeight = FontWeights.SemiBold };
+        var hz = new TextBlock { Text = "Hz", Foreground = FreqInk, FontSize = _size switch { RackSize.Mini => 10, RackSize.Strip => 9, _ => 13 }, FontWeight = FontWeights.SemiBold };
         Canvas.SetLeft(hz, Math.Max(w + 3, lastRight + 3));
-        Canvas.SetTop(hz, _mini ? 4 : 8);
+        Canvas.SetTop(hz, _size switch { RackSize.Mini => 4, RackSize.Strip => 1, _ => 8 });
         FreqAxis.Children.Add(hz);
 
         DbAxis.Children.Clear();
@@ -186,7 +190,9 @@ public partial class MainWindow : System.Windows.Window, IDialogs
         for (double db = Math.Ceiling(o.MinDb / step) * step; db <= o.MaxDb + 1e-9; db += step)
         {
             string text = Math.Abs(db) < 1e-9 ? "0" : (db < 0 ? "−" : "+") + Math.Abs(db).ToString("0", CultureInfo.InvariantCulture);
-            Label(DbAxis, text, dbRight, (o.MaxDb - db) / (o.MaxDb - o.MinDb) * levelHeight, false, DbInk);
+            double y = (o.MaxDb - db) / (o.MaxDb - o.MinDb) * levelHeight;
+            if (_size == RackSize.Strip) y = Math.Max(y, labelSize * 0.6 - StatusRow.Height.Value); // the strip has no room above the screen
+            Label(DbAxis, text, dbRight, y, false, DbInk);
         }
     }
 
@@ -205,7 +211,19 @@ public partial class MainWindow : System.Windows.Window, IDialogs
         {
             _meters.Remove(key);
             button.IsChecked = false;
+            if (key == "Led" && _ledOnly && !_shuttingDown) SetLedOnly(false); // never leave nSpectrum with no window
         };
+        if (key == "Led")
+        {
+            w.HostMenu = items =>
+            {
+                items.Add(Check("LED meter only (hide the rack)", _ledOnly, SetLedOnly));
+                if (_ledOnly) items.Add(Action("Power off nSpectrum", Close));
+            };
+        }
+        // An always-on-top rack keeps its meter windows on top too.
+        if (Topmost) w.Topmost = true;
+        Rack.TopmostKeeper.Attach(w);
         w.Attach(Vm.Pipeline);
         w.Show();
         FollowRack(w);
@@ -259,6 +277,7 @@ public partial class MainWindow : System.Windows.Window, IDialogs
 
     private void Shutdown()
     {
+        _shuttingDown = true;
         CompositionTarget.Rendering -= OnRenderFrame;
         _settings.Set("OpenMeters", string.Join(",", _meters.Keys));
         SaveSettings();
