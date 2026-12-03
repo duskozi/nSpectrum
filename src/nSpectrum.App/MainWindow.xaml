@@ -319,10 +319,10 @@
               <Grid x:Name="VuMeters" Height="160">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
-                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition x:Name="VuGap" Width="12"/>
                   <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" CornerRadius="10" Padding="7" BorderBrush="#0A0908" BorderThickness="2">
+                <Border x:Name="VuLeftBezel" Grid.Column="0" CornerRadius="10" Padding="7" BorderBrush="#0A0908" BorderThickness="2">
                   <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                       <GradientStop Color="#1B1918" Offset="0"/>
@@ -331,7 +331,7 @@
                   </Border.Background>
                   <rack:RackVuMeter x:Name="VuLeft" Channel="L"/>
                 </Border>
-                <Border Grid.Column="2" CornerRadius="10" Padding="7" BorderBrush="#0A0908" BorderThickness="2">
+                <Border x:Name="VuRightBezel" Grid.Column="2" CornerRadius="10" Padding="7" BorderBrush="#0A0908" BorderThickness="2">
                   <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                       <GradientStop Color="#1B1918" Offset="0"/>
@@ -362,16 +362,43 @@
 
             <!-- Mini rack controls: options, back to the full rack, power -->
             <StackPanel x:Name="MiniButtons" Grid.Column="3" VerticalAlignment="Center" Margin="14,0,0,0" Visibility="Collapsed">
-              <ToggleButton IsChecked="{Binding OptionsOpen}" Style="{StaticResource RackSmallToggle}" Width="46" Padding="0"
+              <ToggleButton IsChecked="{Binding OptionsOpen}" Style="{StaticResource RackSmallToggle}" Width="46" Height="28" Padding="0"
                             ToolTip="Show or hide the options panel">
                 <Path Width="18" Height="18" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=rack:RackChrome}}"
                       Data="M9.74,4.53 L10.02,1.69 L13.98,1.69 L14.26,4.53 L15.68,5.12 L17.89,3.31 L20.69,6.11 L18.88,8.32 L19.47,9.74 L22.31,10.02 L22.31,13.98 L19.47,14.26 L18.88,15.68 L20.69,17.89 L17.89,20.69 L15.68,18.88 L14.26,19.47 L13.98,22.31 L10.02,22.31 L9.74,19.47 L8.32,18.88 L6.11,20.69 L3.31,17.89 L5.12,15.68 L4.53,14.26 L1.69,13.98 L1.69,10.02 L4.53,9.74 L5.12,8.32 L3.31,6.11 L6.11,3.31 L8.32,5.12 Z M15.6,12 A3.6,3.6 0 1 1 8.4,12 A3.6,3.6 0 1 1 15.6,12 Z"/>
               </ToggleButton>
-              <Button x:Name="FullButton" Style="{StaticResource RackSmallButton}" Width="46" Padding="0" Margin="0,10,0,0" Content="FULL"
+              <Button x:Name="FullButton" Style="{StaticResource RackSmallButton}" Width="46" Height="28" Padding="0" Margin="0,6,0,0" Content="FULL"
                       FontSize="11" ToolTip="Back to the full rack"/>
-              <Button x:Name="MiniPowerButton" Style="{StaticResource RackSmallButton}" Width="46" Padding="0" Margin="0,10,0,0" Content="⏻"
+              <Button x:Name="StripButton" Style="{StaticResource RackSmallButton}" Width="46" Height="28" Padding="0" Margin="0,6,0,0" Content="STRIP"
+                      FontSize="10" ToolTip="Strip: the smallest rack, 80 px tall"/>
+              <Button x:Name="MiniPowerButton" Style="{StaticResource RackSmallButton}" Width="46" Height="28" Padding="0" Margin="0,6,0,0" Content="⏻"
                       FontSize="16" ToolTip="Power off (close nSpectrum)"/>
             </StackPanel>
+
+            <!-- Strip (80 px) controls, two by two: options and power, back to the mini and the full rack -->
+            <Grid x:Name="StripButtons" Grid.Column="3" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="Collapsed">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="40"/>
+                <ColumnDefinition Width="6"/>
+                <ColumnDefinition Width="40"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="28"/>
+                <RowDefinition Height="6"/>
+                <RowDefinition Height="28"/>
+              </Grid.RowDefinitions>
+              <ToggleButton Grid.Row="0" Grid.Column="0" IsChecked="{Binding OptionsOpen}" Style="{StaticResource RackSmallToggle}" Height="28" Padding="0"
+                            rack:RackProps.Led="False" ToolTip="Show or hide the options panel">
+                <Path Width="15" Height="15" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=rack:RackChrome}}"
+                      Data="M9.74,4.53 L10.02,1.69 L13.98,1.69 L14.26,4.53 L15.68,5.12 L17.89,3.31 L20.69,6.11 L18.88,8.32 L19.47,9.74 L22.31,10.02 L22.31,13.98 L19.47,14.26 L18.88,15.68 L20.69,17.89 L17.89,20.69 L15.68,18.88 L14.26,19.47 L13.98,22.31 L10.02,22.31 L9.74,19.47 L8.32,18.88 L6.11,20.69 L3.31,17.89 L5.12,15.68 L4.53,14.26 L1.69,13.98 L1.69,10.02 L4.53,9.74 L5.12,8.32 L3.31,6.11 L6.11,3.31 L8.32,5.12 Z M15.6,12 A3.6,3.6 0 1 1 8.4,12 A3.6,3.6 0 1 1 15.6,12 Z"/>
+              </ToggleButton>
+              <Button x:Name="StripPowerButton" Grid.Row="0" Grid.Column="2" Style="{StaticResource RackSmallButton}" Height="28" Padding="0" Content="⏻"
+                      FontSize="14" ToolTip="Power off (close nSpectrum)"/>
+              <Button x:Name="StripMiniButton" Grid.Row="2" Grid.Column="0" Style="{StaticResource RackSmallButton}" Height="28" Padding="0" Content="MINI"
+                      FontSize="9.5" ToolTip="Back to the mini rack"/>
+              <Button x:Name="StripFullButton" Grid.Row="2" Grid.Column="2" Style="{StaticResource RackSmallButton}" Height="28" Padding="0" Content="FULL"
+                      FontSize="9.5" ToolTip="Back to the full rack"/>
+            </Grid>
           </Grid>
         </ContentControl>
       </StackPanel>

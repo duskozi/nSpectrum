@@ -63,8 +63,14 @@ public partial class MainWindow
 
         // Window
         items.Add(Check("Options panel", Vm.OptionsOpen, v => Vm.OptionsOpen = v));
-        items.Add(Check("Mini rack", _mini, SetMini));
-        items.Add(Check("Always on top", Topmost, v => Topmost = v));
+        items.Add(Pick("Rack size", [RackSize.Full, RackSize.Mini, RackSize.Strip], _size, SetRackSize, s => s switch
+        {
+            RackSize.Mini => "Mini",
+            RackSize.Strip => "Strip (80 px)",
+            _ => "Full",
+        }));
+        items.Add(Check("LED meter only (hide the rack)", _ledOnly, SetLedOnly));
+        items.Add(Check("Always on top (all windows)", Topmost, SetTopmost));
         var dock = Action("Dock above the taskbar", Dock);
         dock.IsEnabled = !_docked;
         items.Add(dock);
@@ -74,12 +80,12 @@ public partial class MainWindow
     }
 
     /// <summary>A submenu of mutually exclusive choices, the current one ticked.</summary>
-    private static MenuItem Pick<T>(string header, IEnumerable<T> options, T current, Action<T> pick)
+    private static MenuItem Pick<T>(string header, IEnumerable<T> options, T current, Action<T> pick, Func<T, string>? label = null)
     {
         var m = new MenuItem { Header = header };
         foreach (var option in options)
         {
-            var item = new MenuItem { Header = option?.ToString(), IsCheckable = true, IsChecked = EqualityComparer<T>.Default.Equals(option, current) };
+            var item = new MenuItem { Header = label is null ? option?.ToString() : label(option), IsCheckable = true, IsChecked = EqualityComparer<T>.Default.Equals(option, current) };
             item.Click += (_, _) => pick(option);
             m.Items.Add(item);
         }

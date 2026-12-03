@@ -11,6 +11,14 @@ using nSpectrum.Wpf;
 
 namespace nSpectrum.App;
 
+/// <summary>The three heights of the rack: full (300), mini (176) and the 80 px strip.</summary>
+public enum RackSize
+{
+    Full,
+    Mini,
+    Strip,
+}
+
 /// <summary>
 /// The rack's view-only behaviour: the INPUT knob, the generator knobs' commit, the VU needles,
 /// the options panel shown and hidden in place, meter windows sitting on the rack, and docking
@@ -28,15 +36,21 @@ public partial class MainWindow
     /// default is −14. Right-click a meter to change it.
     /// </summary>
     private double _vuReference = -14;
-    private bool _mini;
+    private RackSize _size;
 
     private void WireRack()
     {
         PowerButton.Click += (_, _) => Close();
         MiniPowerButton.Click += (_, _) => Close();
-        MiniButton.Click += (_, _) => SetMini(true);
-        FullButton.Click += (_, _) => SetMini(false);
-        SetMini(_settings.Get("Mini", false));
+        StripPowerButton.Click += (_, _) => Close();
+        MiniButton.Click += (_, _) => SetRackSize(RackSize.Mini);
+        FullButton.Click += (_, _) => SetRackSize(RackSize.Full);
+        StripButton.Click += (_, _) => SetRackSize(RackSize.Strip);
+        StripMiniButton.Click += (_, _) => SetRackSize(RackSize.Mini);
+        StripFullButton.Click += (_, _) => SetRackSize(RackSize.Full);
+        // Older versions saved only "Mini": true / false.
+        SetRackSize(Enum.TryParse(_settings.Get("RackSize", ""), out RackSize saved) ? saved
+            : _settings.Get("Mini", false) ? RackSize.Mini : RackSize.Full);
 
         // INPUT knob: one detent per source; the source opens when the knob is let go.
         InputKnob.ValueChanged += (_, _) =>
@@ -103,7 +117,7 @@ public partial class MainWindow
     /// <summary>Moves the VU needles once per display frame from the meter tap's latest readings.</summary>
     private void OnRenderFrame(object? sender, EventArgs e)
     {
-        if (WindowState == WindowState.Minimized) return;
+        if (WindowState == WindowState.Minimized || !IsVisible) return;
         double l = -100, r = -100;
         if (Vm.VuTap is { } tap)
         {
@@ -118,30 +132,50 @@ public partial class MainWindow
         VuRight.SetVu(r);
     }
 
-    // Mini rack
+    // Rack sizes
 
     /// <summary>
-    /// Switches between the full rack and the mini rack: a slim strip without the title, power and
-    /// INPUT knob, with smaller VU meters and screen lettering, so the spectrum runs nearly the
-    /// whole width. The window keeps its bottom edge on the taskbar and the LED meter stays on top.
+    /// Switches between the full rack, the mini rack and the strip. The mini rack is a slim unit
+    /// without the title, power and INPUT knob, with smaller VU meters and screen lettering, so the
+    /// spectrum runs nearly the whole width. The strip is the smallest: 80 units tall, the screen
+    /// without the status line, small frequency and dB labels, tiny VU meters and four small
+    /// buttons. The window keeps its bottom edge on the taskbar and the LED meter stays on top.
     /// </summary>
-    private void SetMini(bool mini)
+    private void SetRackSize(RackSize size)
     {
-        _mini = mini;
-        _settings.Set("Mini", mini);
-        RackPanel.Height = mini ? 176 : 300;
-        RackPanel.Padding = mini ? new Thickness(20, 16, 20, 14) : new Thickness(26, 30, 26, 22);
-        LeftColumn.Width = new GridLength(mini ? 0 : 196);
-        LeftControls.Visibility = mini ? Visibility.Collapsed : Visibility.Visible;
-        MeterColumn.Width = new GridLength(mini ? 400 : 560);
-        VuMeters.Height = mini ? 108 : 160;
-        FrontButtons.Visibility = mini ? Visibility.Collapsed : Visibility.Visible;
+        _size = size;
+        _settings.Set("RackSize", size.ToString());
+        bool full = size == RackSize.Full, mini = size == RackSize.Mini, strip = size == RackSize.Strip;
+        RackPanel.Height = size switch { RackSize.Mini => 176, RackSize.Strip => 80, _ => 300 };
+        RackPanel.Padding = size switch
+        {
+            RackSize.Mini => new Thickness(20, 16, 20, 14),
+            RackSize.Strip => new Thickness(28, 12, 28, 5), // below the chrome top rail, clear of the screws
+            _ => new Thickness(26, 30, 26, 22),
+        };
+        LeftColumn.Width = new GridLength(full ? 196 : 0);
+        LeftControls.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
+        MeterColumn.Width = new GridLength(size switch { RackSize.Mini => 400, RackSize.Strip => 210, _ => 560 });
+        VuMeters.Height = size switch { RackSize.Mini => 108, RackSize.Strip => 60, _ => 160 };
+        VuGap.Width = new GridLength(strip ? 6 : 12);
+        VuLeftBezel.Padding = VuRightBezel.Padding = new Thickness(strip ? 3 : 7);
+        VuLeftBezel.CornerRadius = VuRightBezel.CornerRadius = new CornerRadius(strip ? 6 : 10);
+        FrontButtons.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
         MiniButtons.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
-        ScreenBezel.Margin = mini ? new Thickness(0, 0, 14, 0) : new Thickness(6, 0, 18, 0);
-        ScreenBezel.Padding = new Thickness(mini ? 4 : 8);
-        DbColumn.Width = new GridLength(mini ? 46 : 66);
-        StatusRow.Height = new GridLength(mini ? 24 : 42);
-        FreqRow.Height = new GridLength(mini ? 24 : 36);
+        StripButtons.Visibility = strip ? Visibility.Visible : Visibility.Collapsed;
+        ScreenBezel.Margin = size switch
+        {
+            RackSize.Mini => new Thickness(0, 0, 14, 0),
+            RackSize.Strip => new Thickness(0, 0, 10, 0),
+            _ => new Thickness(6, 0, 18, 0),
+        };
+        ScreenBezel.Padding = new Thickness(size switch { RackSize.Mini => 4, RackSize.Strip => 3, _ => 8 });
+        ScreenBezel.CornerRadius = new CornerRadius(strip ? 9 : 16);
+        Screen.CornerRadius = new CornerRadius(strip ? 6 : 10);
+        DbColumn.Width = new GridLength(size switch { RackSize.Mini => 46, RackSize.Strip => 34, _ => 66 });
+        StatusRow.Height = new GridLength(size switch { RackSize.Mini => 24, RackSize.Strip => 0, _ => 42 });
+        FreqRow.Height = new GridLength(size switch { RackSize.Mini => 24, RackSize.Strip => 15, _ => 36 });
+        StatusLine.Visibility = UnitText.Visibility = strip ? Visibility.Collapsed : Visibility.Visible;
         StatusLine.Margin = mini ? new Thickness(8, 0, 6, 3) : new Thickness(10, 0, 6, 8);
         UnitText.Margin = mini ? new Thickness(0, 0, 8, 3) : new Thickness(0, 0, 12, 6);
         DrawAxes();
@@ -176,7 +210,7 @@ public partial class MainWindow
         w.Dragged += (_, _) =>
         {
             // Dropped with its bottom edge near the top of the rack: back on the rack.
-            w.OnRack = Math.Abs(w.Top + w.ActualHeight - (Top + _visibleTop)) < 24;
+            w.OnRack = Math.Abs(w.Top + w.ActualHeight - RackLine()) < 24;
             PlaceOnRack(w);
         };
         PlaceOnRack(w);
@@ -193,7 +227,57 @@ public partial class MainWindow
         double height = w.ActualHeight > 0 ? w.ActualHeight : w.Height;
         w.Left = Left;
         w.Width = Width;
-        w.Top = Top + _visibleTop - height;
+        w.Top = RackLine() - height;
+    }
+
+    /// <summary>
+    /// Where meter windows on the rack put their bottom edge: the top of the visible rack, or with
+    /// the rack hidden ("LED meter only") its bottom, so the LED meter takes the rack's place.
+    /// </summary>
+    private double RackLine() => _ledOnly ? Top + ActualHeight : Top + _visibleTop;
+
+    // LED meter only
+
+    private bool _ledOnly;
+    private bool _shuttingDown;
+
+    /// <summary>
+    /// Hides the rack and leaves only the LED meter window, sitting where the rack was (or wherever
+    /// it floats). Turned off again from the LED meter's menu, by closing the LED meter, or from the
+    /// rack's menu once it is back.
+    /// </summary>
+    private void SetLedOnly(bool on)
+    {
+        if (on == _ledOnly) return;
+        if (on)
+        {
+            if (!_meters.ContainsKey("Led")) ToggleMeter("Led", LedButton, () => new LedSpectrumWindow());
+            var led = _meters["Led"];
+            _ledOnly = true;
+            Hide();
+            PlaceOnRack(led);
+            led.Activate();
+        }
+        else
+        {
+            _ledOnly = false;
+            Show();
+            if (_docked) PlaceDocked();
+            UpdateWindowRegion();
+            PlaceMetersOnRack();
+            Activate();
+        }
+        _settings.Set("LedOnly", on);
+    }
+
+    // Always on top
+
+    /// <summary>"Always on top" of the rack's menu: the rack and every meter window together.</summary>
+    private void SetTopmost(bool on)
+    {
+        Topmost = on;
+        foreach (var w in _meters.Values) w.Topmost = on;
+        _settings.Set("Topmost", on);
     }
 
     // Window placement

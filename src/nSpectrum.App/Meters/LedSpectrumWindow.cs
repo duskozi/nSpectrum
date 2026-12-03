@@ -9,7 +9,11 @@ namespace nSpectrum.App.Meters;
 /// <summary>Floating segmented-LED spectrum analyzer: stereo or mono, 12 to 48 bands, themes, peak caps, labels.</summary>
 internal sealed class LedSpectrumWindow : MeterWindow
 {
-    private const double MinHz = 40, MaxHz = 16000;
+    /// <summary>Centre of the first band (lowest column) and upper edge of the last one.</summary>
+    private const double FirstCentreHz = 20, MaxHz = 16000;
+
+    /// <summary>Lower edge of the first band for the current band count: puts "20" under the first column.</summary>
+    private double MinHz => OctaveBands.LowerEdgeForFirstCentre(_bands, FirstCentreHz, MaxHz);
 
     private readonly LedSpectrumModel _model = new();
     private readonly SpectrumFrame[] _frames = new SpectrumFrame[2];
@@ -49,6 +53,8 @@ internal sealed class LedSpectrumWindow : MeterWindow
 
     protected override bool RackFrame => true;
 
+    protected override double RackMinHeight => 70; // low enough for the 80 px strip
+
     protected override void OnAttach(AnalysisPipeline pipeline)
     {
         _pipeline = pipeline;
@@ -80,7 +86,8 @@ internal sealed class LedSpectrumWindow : MeterWindow
     {
         var style = new LedSpectrumStyle
         {
-            Theme = _theme, Segments = _segments, ShowLabels = _labels, ShowPeaks = _peaks, Glow = _glow,
+            // A short window (the 80 px strip) gets fewer, taller LED rows so each stays visible.
+            Theme = _theme, Segments = Math.Min(_segments, Math.Max(6, px.Height / 4)), ShowLabels = _labels, ShowPeaks = _peaks, Glow = _glow,
             ShowChannelTags = false,
         };
         var tap = _tap;
@@ -103,7 +110,7 @@ internal sealed class LedSpectrumWindow : MeterWindow
         }
         // No signal yet: all LEDs dark.
         int channels = _stereo && (Format?.Channels ?? 2) >= 2 ? 2 : 1;
-        if (_zeros[0].Length != _bands)
+        if (_zeros[0].Length != _bands || _idleBands.Count != _bands)
         {
             _zeros = [new float[_bands], new float[_bands]];
             _idleBands = OctaveBands.LogSpaced(_bands, MinHz, MaxHz);
@@ -141,7 +148,7 @@ internal sealed class LedSpectrumWindow : MeterWindow
     }
 
     protected override IEnumerable<(string Label, double W, double H)> Sizes =>
-        [("Compact (640 × 220)", 640, 220), ("Medium (1100 × 380)", 1100, 380), ("Wide (1600 × 420)", 1600, 420), ("Large (1600 × 700)", 1600, 700)];
+        [("Strip (80 px tall)", Width, 80), ("Compact (640 × 220)", 640, 220), ("Medium (1100 × 380)", 1100, 380), ("Wide (1600 × 420)", 1600, 420), ("Large (1600 × 700)", 1600, 700)];
 
     protected override void SaveOptions()
     {

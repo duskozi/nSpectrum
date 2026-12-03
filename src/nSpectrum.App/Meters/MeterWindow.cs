@@ -37,7 +37,7 @@ internal abstract class MeterWindow : System.Windows.Window
         {
             Background = new SolidColorBrush(Color.FromRgb(0x1A, 0x17, 0x15));
             MinWidth = 360;
-            MinHeight = 180;
+            MinHeight = RackMinHeight;
         }
 
         Width = Settings.Get("Width", width);
@@ -64,6 +64,12 @@ internal abstract class MeterWindow : System.Windows.Window
     /// engraved title, gear and close buttons, resize grip) instead of a plain title bar.
     /// </summary>
     protected virtual bool RackFrame => false;
+
+    /// <summary>Smallest height of a rack-framed window. Below 170 the frame turns slim (see <see cref="RackMeterFrame"/>).</summary>
+    protected virtual double RackMinHeight => 180;
+
+    /// <summary>Menu items the main window adds to this window's menu (e.g. "LED meter only").</summary>
+    public Action<ItemCollection>? HostMenu { get; set; }
 
     /// <summary>
     /// The window sits on top of the main window's rack, as wide as it, and follows it (above the
@@ -193,6 +199,11 @@ internal abstract class MeterWindow : System.Windows.Window
         items.Clear();
         BuildMenu(items);
         items.Add(new Separator());
+        if (HostMenu is not null)
+        {
+            HostMenu(items);
+            items.Add(new Separator());
+        }
         if (!RackFrame) items.Add(Check("Show window chrome", _chrome, () => SetChrome(!_chrome)));
         if (RackFrame) items.Add(Check("Sit on the rack", OnRack, () => { OnRack = !OnRack; OnRackChanged?.Invoke(this, EventArgs.Empty); }));
         items.Add(Check("Float on top", Topmost, () => Topmost = !Topmost));

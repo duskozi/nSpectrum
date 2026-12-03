@@ -133,6 +133,19 @@ public sealed class OctaveBands
         return list;
     }
 
+    /// <summary>
+    /// The lower edge that makes the first of <paramref name="count"/> <see cref="LogSpaced"/> bands
+    /// up to <paramref name="maxHz"/> centre on <paramref name="firstCentreHz"/>, so an LED display
+    /// can start at 20 Hz with "20" under its first column.
+    /// </summary>
+    public static double LowerEdgeForFirstCentre(int count, double firstCentreHz, double maxHz)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        // Centre of band 0 = lo · (maxHz/lo)^(1/(2·count)); solved for lo.
+        double n2 = 2.0 * count;
+        return Math.Exp((n2 * Math.Log(firstCentreHz) - Math.Log(maxHz)) / (n2 - 1));
+    }
+
     /// <summary>Compact frequency label with 2 significant digits: 45, 230, 1.2k, 14k.</summary>
     public static string ShortLabel(double hz)
     {
